@@ -5,7 +5,7 @@ import {
   ButtonStyle,
   ButtonInteraction,
 } from "discord.js";
-import { getUser, tryAdjustBalance } from "../../db.js";
+import { getUser, tryAdjustBalance, recordGame } from "../../db.js";
 import {
   sleep,
   parseBet,
@@ -122,6 +122,7 @@ export async function handleRouletteButton(interaction: ButtonInteraction): Prom
       await interaction.editReply({ embeds: [insufficientEmbed("🎡 룰렛")], components: [] });
       return;
     }
+    void recordGame(interaction.guildId!, userId, win ? "win" : "loss");
 
     await interaction.editReply({
       embeds: [

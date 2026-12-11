@@ -5,7 +5,7 @@ import {
   ButtonStyle,
   ButtonInteraction,
 } from "discord.js";
-import { getUser, tryAdjustBalance } from "../../db.js";
+import { getUser, tryAdjustBalance, recordGame } from "../../db.js";
 import {
   sleep,
   parseBet,
@@ -151,6 +151,12 @@ async function playBaccarat(
     await interaction.editReply({ embeds: [insufficientEmbed("🎴 바카라")], components: [] });
     return;
   }
+
+  void recordGame(
+    interaction.guildId!,
+    userId,
+    isTie ? (side === "tie" ? "win" : "draw") : userWin ? "win" : "loss",
+  );
 
   const resultText = isTie
     ? side === "tie"
