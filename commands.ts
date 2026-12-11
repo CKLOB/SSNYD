@@ -68,6 +68,14 @@ const commands: RESTPostAPIApplicationCommandsJSONBody[] = [
     .setDescription("학사일정을 확인합니다")
     .addIntegerOption((opt) =>
       opt
+        .setName("년")
+        .setDescription("조회할 연도 (예: 2027). 없으면 올해")
+        .setRequired(false)
+        .setMinValue(2000)
+        .setMaxValue(2100),
+    )
+    .addIntegerOption((opt) =>
+      opt
         .setName("월")
         .setDescription("조회할 월 (1~12). 없으면 이번 달")
         .setRequired(false)
@@ -183,7 +191,7 @@ const commands: RESTPostAPIApplicationCommandsJSONBody[] = [
 
   new SlashCommandBuilder()
     .setName("노추")
-    .setDescription("Spotify 랜덤 노래 추천")
+    .setDescription("랜덤 노래 추천")
     .addStringOption((opt) =>
       opt
         .setName("장르")
@@ -203,7 +211,7 @@ const commands: RESTPostAPIApplicationCommandsJSONBody[] = [
 
   new SlashCommandBuilder()
     .setName("가수")
-    .setDescription("Spotify에서 노래/아티스트를 검색합니다")
+    .setDescription("노래/아티스트를 검색합니다")
     .addStringOption((opt) =>
       opt.setName("검색어").setDescription("검색할 노래 또는 아티스트").setRequired(true),
     )
