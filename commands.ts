@@ -105,6 +105,8 @@ const commands: RESTPostAPIApplicationCommandsJSONBody[] = [
 
   new SlashCommandBuilder().setName("랭킹").setDescription("서버 잔액 TOP 10 랭킹").toJSON(),
 
+  new SlashCommandBuilder().setName("승률").setDescription("내 도박 승률을 확인합니다").toJSON(),
+
   new SlashCommandBuilder()
     .setName("송금")
     .setDescription("다른 유저에게 송금합니다")

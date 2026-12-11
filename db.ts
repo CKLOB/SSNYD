@@ -99,7 +99,12 @@ async function init(): Promise<void> {
       INDEX idx_guild_balance (guild_id, balance)
     )
   `);
-  await addMissingColumns("users", { guild_id: "VARCHAR(30) NOT NULL DEFAULT ''" });
+  await addMissingColumns("users", {
+    guild_id: "VARCHAR(30) NOT NULL DEFAULT ''",
+    game_wins: "INT NOT NULL DEFAULT 0",
+    game_losses: "INT NOT NULL DEFAULT 0",
+    game_draws: "INT NOT NULL DEFAULT 0",
+  });
   const pk = await getIndexColumns("users", "PRIMARY");
   if (pk.join(",") !== "id,guild_id") {
     await pool.execute(
@@ -268,6 +273,44 @@ async function creditUser(
      ON DUPLICATE KEY UPDATE balance = balance + ?`,
     [id, guildId, username, DEFAULT_BALANCE + amount, amount],
   );
+}
+
+export type GameOutcome = "win" | "loss" | "draw";
+const OUTCOME_COLUMN: Record<GameOutcome, string> = {
+  win: "game_wins",
+  loss: "game_losses",
+  draw: "game_draws",
+};
+
+// 도박 결과 기록 (승률 집계용). 실패해도 게임 진행에는 영향 없게 로그만 남긴다.
+async function recordGame(guildId: string, id: string, outcome: GameOutcome): Promise<void> {
+  const col = OUTCOME_COLUMN[outcome];
+  try {
+    await pool.execute(`UPDATE users SET ${col} = ${col} + 1 WHERE id = ? AND guild_id = ?`, [
+      id,
+      guildId,
+    ]);
+  } catch (e) {
+    console.error("[DB] 게임 기록 실패:", (e as Error).message);
+  }
+}
+
+interface GameStatsRow extends RowDataPacket {
+  game_wins: number;
+  game_losses: number;
+  game_draws: number;
+}
+
+async function getGameStats(
+  guildId: string,
+  id: string,
+): Promise<{ wins: number; losses: number; draws: number }> {
+  const [rows] = await pool.execute<GameStatsRow[]>(
+    `SELECT game_wins, game_losses, game_draws FROM users WHERE id = ? AND guild_id = ?`,
+    [id, guildId],
+  );
+  const r = rows[0];
+  return { wins: r?.game_wins ?? 0, losses: r?.game_losses ?? 0, draws: r?.game_draws ?? 0 };
 }
 
 interface RankingRow extends RowDataPacket {
@@ -467,6 +510,8 @@ export {
   claimReward,
   creditUser,
   getTopUsers,
+  recordGame,
+  getGameStats,
   addSchedule,
   deactivateSchedule,
   getAllSchedules,

@@ -1,5 +1,5 @@
 import { EmbedBuilder } from "discord.js";
-import { getUser, claimReward, creditUser, tryAdjustBalance, getTopUsers } from "../db.js";
+import { getUser, claimReward, creditUser, tryAdjustBalance, getTopUsers, getGameStats } from "../db.js";
 import { toMysqlDatetime, toKSTDateStr } from "../utils.js";
 import { parseAmountInput } from "./games/shared.js";
 import { Ctx } from "../ctx.js";
@@ -214,5 +214,28 @@ export async function handleRanking(ctx: Ctx): Promise<void> {
     .setColor(0xf59e0b)
     .setTitle("🏆 잔액 랭킹")
     .setDescription(list || "데이터 없음");
+  ctx.reply({ embeds: [embed] });
+}
+
+export async function handleWinRate(ctx: Ctx): Promise<void> {
+  const { wins, losses, draws } = await getGameStats(ctx.guildId!, ctx.authorId);
+  const total = wins + losses + draws;
+  const decided = wins + losses;
+  const rate = decided > 0 ? ((wins / decided) * 100).toFixed(1) : "0.0";
+
+  const embed = new EmbedBuilder()
+    .setColor(0x8b5cf6)
+    .setTitle(`🎲 ${ctx.username}의 도박 승률`)
+    .setDescription(
+      total === 0
+        ? "아직 도박 기록이 없어! (승률은 기록 시작 이후 게임부터 집계돼)"
+        : `**${rate}%** (무승부 제외)`,
+    )
+    .addFields(
+      { name: "총 게임", value: `${total}판`, inline: true },
+      { name: "승", value: `${wins}`, inline: true },
+      { name: "패", value: `${losses}`, inline: true },
+      { name: "무", value: `${draws}`, inline: true },
+    );
   ctx.reply({ embeds: [embed] });
 }

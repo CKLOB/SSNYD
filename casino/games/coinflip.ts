@@ -5,7 +5,7 @@ import {
   ButtonStyle,
   ButtonInteraction,
 } from "discord.js";
-import { getUser, tryAdjustBalance } from "../../db.js";
+import { getUser, tryAdjustBalance, recordGame } from "../../db.js";
 import {
   sleep,
   parseBet,
@@ -69,6 +69,7 @@ export async function handleCoinflipButton(interaction: ButtonInteraction): Prom
       await interaction.editReply({ embeds: [insufficientEmbed("🪙 코인플립")], components: [] });
       return;
     }
+    void recordGame(interaction.guildId!, userId, win ? "win" : "loss");
     const gifUrl = result === "heads" ? CF_HEADS_GIF : CF_TAILS_GIF;
 
     await interaction.editReply({

@@ -26,6 +26,11 @@ async function fetchAcademicSchedule(year: number, month: number): Promise<Sched
   return json.SchoolSchedule?.[1]?.row ?? [];
 }
 
+// 지나간 달(1~2월)을 물으면 올해가 아니라 다음 해 일정을 보여준다.
+function resolveYear(nowYear: number, nowMonth: number, month: number): number {
+  return month < nowMonth && month <= 2 ? nowYear + 1 : nowYear;
+}
+
 async function executeAcademic(ctx: Ctx, year: number, month: number): Promise<void> {
   try {
     const cacheKey = `${year}-${month}`;
@@ -119,6 +124,7 @@ export async function handleAcademic(message: Message): Promise<boolean> {
       await message.reply("1~12 사이의 달을 입력해줘!");
       return true;
     }
+    year = resolveYear(year, now.getUTCMonth() + 1, month);
   }
 
   await executeAcademic(ctxFromMessage(message), year, month);
@@ -127,7 +133,8 @@ export async function handleAcademic(message: Message): Promise<boolean> {
 
 export async function handleAcademicSlash(interaction: ChatInputCommandInteraction): Promise<void> {
   const now = kstNow();
-  const year = now.getUTCFullYear();
-  const month = interaction.options.getInteger("월") ?? now.getUTCMonth() + 1;
+  const nowMonth = now.getUTCMonth() + 1;
+  const month = interaction.options.getInteger("월") ?? nowMonth;
+  const year = resolveYear(now.getUTCFullYear(), nowMonth, month);
   await executeAcademic(ctxFromInteraction(interaction), year, month);
 }
