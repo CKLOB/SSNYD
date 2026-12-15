@@ -6,6 +6,7 @@ import {
   handleSupport,
   handleRanking,
   handleTransfer,
+  handleWinRate,
 } from "./economy.js";
 import {
   handleCoinflip,
@@ -27,6 +28,7 @@ const TEXT_TO_SLASH: Record<string, string> = {
   "!잔액": "잔액",
   "!지원금": "지원금",
   "!랭킹": "랭킹",
+  "!승률": "승률",
   "!송금": "송금",
   "!코인": "코인",
   "!블랙잭": "블랙잭",
@@ -50,6 +52,7 @@ const ECONOMY: Record<string, (ctx: Ctx) => Promise<void>> = {
   잔액: handleBalance,
   지원금: handleSupport,
   랭킹: handleRanking,
+  승률: handleWinRate,
 };
 
 // 공통 진입 검사. 통과하면 true.

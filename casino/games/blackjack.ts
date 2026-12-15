@@ -12,6 +12,7 @@ import {
   updateBalance,
   tryAdjustBalance,
   updateBalanceAndGet,
+  recordGame,
 } from "../../db.js";
 import { parseBet, fmt, startGame, endGame, createDeck, Card } from "./shared.js";
 import { Ctx } from "../../ctx.js";
@@ -102,6 +103,7 @@ export async function handleBlackjack(ctx: Ctx, args: string[]): Promise<void> {
 
   if (pVal === 21) {
     let delta: number, resultText: string, balance: number;
+    void recordGame(ctx.guildId!, ctx.authorId, dVal === 21 ? "draw" : "win");
     if (dVal === 21) {
       balance = await updateBalanceAndGet(ctx.guildId!, ctx.authorId, amount!);
       delta = 0;
@@ -183,6 +185,7 @@ export async function handleBjButton(interaction: ButtonInteraction): Promise<vo
       bjGames.delete(userId);
       endGame(userId);
       const balance = await getBalance(game.guildId, userId);
+      void recordGame(game.guildId, userId, "loss");
       await interaction.editReply({
         embeds: [
           new EmbedBuilder()
@@ -243,6 +246,8 @@ export async function handleBjButton(interaction: ButtonInteraction): Promise<vo
       resultText = "😔 패배";
       balance = await getBalance(game.guildId, userId);
     }
+
+    void recordGame(game.guildId, userId, delta > 0 ? "win" : delta === 0 ? "draw" : "loss");
 
     await interaction.editReply({
       embeds: [
