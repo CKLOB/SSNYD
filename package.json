@@ -23,21 +23,21 @@
     "discord.js": "^14.28.1",
     "dotenv": "^17.4.2",
     "libsodium-wrappers": "^0.8.4",
-    "mysql2": "^3.26.1",
+    "mysql2": "^3.27.0",
     "opusscript": "^0.1.1",
     "play-dl": "^1.9.7",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "youtube-dl-exec": "^3.1.20"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/libsodium-wrappers": "^0.8.2",
-    "@types/node": "^26.6.11",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-n": "^18.6.0",
     "globals": "^17.15.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2"
   }
 }
