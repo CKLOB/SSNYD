@@ -1,4 +1,5 @@
 import {
+  PermissionFlagsBits,
   REST,
   Routes,
   SlashCommandBuilder,
@@ -305,6 +306,41 @@ const commands: RESTPostAPIApplicationCommandsJSONBody[] = [
     .setDescription("등록된 GIF 키워드를 삭제합니다")
     .addStringOption((opt) =>
       opt.setName("키워드").setDescription("삭제할 키워드").setRequired(true),
+    )
+    .toJSON(),
+
+  new SlashCommandBuilder()
+    .setName("심판")
+    .setDescription("유저를 타임아웃합니다 (전과 1~3회 1분, 4회부터 1주일)")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((opt) =>
+      opt.setName("대상").setDescription("타임아웃할 유저 (없으면 상태 확인)").setRequired(false),
+    )
+    .addStringOption((opt) =>
+      opt.setName("사유").setDescription("타임아웃 사유").setRequired(false).setMaxLength(1000),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("기간")
+        .setDescription("직접 지정할 기간 (예: 30초, 10분, 2시간, 1일 / 최대 28일)")
+        .setRequired(false),
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName("설정")
+        .setDescription("심판 기능 on/off (관리자 전용)")
+        .setRequired(false)
+        .addChoices({ name: "on", value: "on" }, { name: "off", value: "off" }),
+    )
+    .toJSON(),
+
+  new SlashCommandBuilder()
+    .setName("석방")
+    .setDescription("유저의 타임아웃을 해제합니다")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((opt) => opt.setName("대상").setDescription("석방할 유저").setRequired(true))
+    .addBooleanOption((opt) =>
+      opt.setName("전과삭제").setDescription("전과 1회 차감 (기본: 유지)").setRequired(false),
     )
     .toJSON(),
 

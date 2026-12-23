@@ -118,10 +118,14 @@ async function init(): Promise<void> {
     CREATE TABLE IF NOT EXISTS guild_settings (
       guild_id VARCHAR(30) NOT NULL PRIMARY KEY,
       gambling_enabled TINYINT(1) NOT NULL DEFAULT 1,
-      meal_enabled TINYINT(1) NOT NULL DEFAULT 1
+      meal_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      justice_enabled TINYINT(1) NOT NULL DEFAULT 1
     )
   `);
-  await addMissingColumns("guild_settings", { meal_enabled: "TINYINT(1) NOT NULL DEFAULT 1" });
+  await addMissingColumns("guild_settings", {
+    meal_enabled: "TINYINT(1) NOT NULL DEFAULT 1",
+    justice_enabled: "TINYINT(1) NOT NULL DEFAULT 1",
+  });
 
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS schedules (
@@ -157,6 +161,31 @@ async function init(): Promise<void> {
       content_type VARCHAR(50) NOT NULL DEFAULT 'image/gif',
       created_by VARCHAR(30) NOT NULL,
       UNIQUE KEY uniq_guild_keyword (guild_id, keyword)
+    )
+  `);
+
+  // !심판 전과 횟수 (서버별)
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS justice_records (
+      user_id VARCHAR(30) NOT NULL,
+      guild_id VARCHAR(30) NOT NULL,
+      count INT NOT NULL DEFAULT 0,
+      last_timeout DATETIME NOT NULL,
+      PRIMARY KEY (user_id, guild_id)
+    )
+  `);
+
+  // !심판 처벌 로그
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS timeout_history (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      user_id VARCHAR(30) NOT NULL,
+      guild_id VARCHAR(30) NOT NULL,
+      moderator_id VARCHAR(30) NOT NULL,
+      reason VARCHAR(1000) NOT NULL,
+      duration INT NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_user_guild (user_id, guild_id)
     )
   `);
 }
@@ -391,16 +420,17 @@ async function deleteAllSchedules(guildId: string): Promise<number> {
   return result.affectedRows;
 }
 
-type GuildFlag = "gambling_enabled" | "meal_enabled";
-const GUILD_FLAGS: readonly GuildFlag[] = ["gambling_enabled", "meal_enabled"];
+type GuildFlag = "gambling_enabled" | "meal_enabled" | "justice_enabled";
+const GUILD_FLAGS: readonly GuildFlag[] = ["gambling_enabled", "meal_enabled", "justice_enabled"];
 
 interface GuildSettingsRow extends RowDataPacket {
   gambling_enabled: number;
   meal_enabled: number;
+  justice_enabled: number;
 }
 
 // 명령마다 조회되는데 관리자가 토글할 때만 바뀌므로, 쓰기 시점에 직접 갱신하는 캐시로 충분하다.
-// 한 번 조회할 때 두 플래그를 같이 읽어서 도박/급식 첫 조회가 각각 DB를 치지 않게 한다.
+// 한 번 조회할 때 플래그를 전부 같이 읽어서 기능마다 첫 조회가 각각 DB를 치지 않게 한다.
 const guildSettingsCache = new Map<string, Record<GuildFlag, boolean>>();
 
 async function getGuildFlag(guildId: string, flag: GuildFlag): Promise<boolean> {
@@ -408,12 +438,13 @@ async function getGuildFlag(guildId: string, flag: GuildFlag): Promise<boolean> 
   if (cached) return cached[flag];
 
   const [rows] = await pool.execute<GuildSettingsRow[]>(
-    `SELECT gambling_enabled, meal_enabled FROM guild_settings WHERE guild_id = ?`,
+    `SELECT gambling_enabled, meal_enabled, justice_enabled FROM guild_settings WHERE guild_id = ?`,
     [guildId],
   );
   const settings = {
     gambling_enabled: rows[0] ? rows[0].gambling_enabled === 1 : true,
     meal_enabled: rows[0] ? rows[0].meal_enabled === 1 : true,
+    justice_enabled: rows[0] ? rows[0].justice_enabled === 1 : true,
   };
   guildSettingsCache.set(guildId, settings);
   return settings[flag];
@@ -436,6 +467,9 @@ const setGamblingEnabled = (guildId: string, enabled: boolean) =>
 const getMealEnabled = (guildId: string) => getGuildFlag(guildId, "meal_enabled");
 const setMealEnabled = (guildId: string, enabled: boolean) =>
   setGuildFlag(guildId, "meal_enabled", enabled);
+const getJusticeEnabled = (guildId: string) => getGuildFlag(guildId, "justice_enabled");
+const setJusticeEnabled = (guildId: string, enabled: boolean) =>
+  setGuildFlag(guildId, "justice_enabled", enabled);
 
 interface GifTriggerRow extends RowDataPacket {
   guild_id: string;
@@ -493,6 +527,61 @@ async function deleteGifTrigger(guildId: string, keyword: string): Promise<boole
   return result.affectedRows > 0;
 }
 
+interface CountRow extends RowDataPacket {
+  count: number;
+}
+
+async function getJusticeCount(guildId: string, userId: string): Promise<number> {
+  const [rows] = await pool.execute<CountRow[]>(
+    `SELECT count FROM justice_records WHERE user_id = ? AND guild_id = ?`,
+    [userId, guildId],
+  );
+  return rows[0]?.count ?? 0;
+}
+
+// 타임아웃이 실제로 걸린 뒤에만 부른다. 전과 +1과 로그 기록을 한 트랜잭션으로 묶고 갱신된 전과를 돌려준다.
+async function recordJudgement(
+  guildId: string,
+  userId: string,
+  moderatorId: string,
+  reason: string,
+  durationSec: number,
+): Promise<number> {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute(
+      `INSERT INTO justice_records (user_id, guild_id, count, last_timeout) VALUES (?, ?, 1, UTC_TIMESTAMP())
+       ON DUPLICATE KEY UPDATE count = count + 1, last_timeout = UTC_TIMESTAMP()`,
+      [userId, guildId],
+    );
+    await conn.execute(
+      `INSERT INTO timeout_history (user_id, guild_id, moderator_id, reason, duration) VALUES (?, ?, ?, ?, ?)`,
+      [userId, guildId, moderatorId, reason, durationSec],
+    );
+    const [rows] = await conn.execute<CountRow[]>(
+      `SELECT count FROM justice_records WHERE user_id = ? AND guild_id = ?`,
+      [userId, guildId],
+    );
+    await conn.commit();
+    return rows[0]?.count ?? 1;
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+// 전과 -1 (0 아래로는 안 내려간다). 갱신된 전과를 돌려준다.
+async function decrementJusticeCount(guildId: string, userId: string): Promise<number> {
+  await pool.execute(
+    `UPDATE justice_records SET count = GREATEST(count - 1, 0) WHERE user_id = ? AND guild_id = ?`,
+    [userId, guildId],
+  );
+  return getJusticeCount(guildId, userId);
+}
+
 async function close(): Promise<void> {
   await pool.end();
 }
@@ -532,4 +621,9 @@ export {
   getAllGifKeywords,
   getGifKeywords,
   deleteGifTrigger,
+  getJusticeEnabled,
+  setJusticeEnabled,
+  getJusticeCount,
+  recordJudgement,
+  decrementJusticeCount,
 };
