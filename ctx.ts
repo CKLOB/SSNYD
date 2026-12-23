@@ -93,7 +93,7 @@ export function ctxFromInteraction(interaction: ChatInputCommandInteraction): Ct
   };
 }
 
-// 서버 관리자 전용 기능 on/off 공통 처리 (급식, 도박)
+// 서버 관리자 전용 기능 on/off 공통 처리 (급식, 도박, 심판)
 export async function handleAdminToggle(
   ctx: Ctx,
   enable: boolean,

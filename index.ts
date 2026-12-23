@@ -22,6 +22,7 @@ import { stopAll as stopAllMusic } from "./music/player.js";
 import { handleStatus, handleStatusSlash } from "./status/handler.js";
 import { handleAcademic, handleAcademicSlash } from "./academic/handler.js";
 import { handleWeather, handleWeatherSlash } from "./weather/handler.js";
+import { handleJustice, handleJusticeSlash } from "./justice/handler.js";
 import { initWeatherCacheWarmer } from "./weather/cache.js";
 import { sendBotStatus } from "./webhook.js";
 import { registerCommands } from "./commands.js";
@@ -121,6 +122,14 @@ const HELP_EMBED = new EmbedBuilder()
         "`!보내기취소` — 설정 중 취소",
       ].join("\n"),
     },
+    {
+      name: "⚖️ 관리 (타임아웃 권한 필요)",
+      value: [
+        "`!심판 @유저 (-m 사유) (-p 기간)` — 타임아웃 (전과 1~3회 1분, 4회부터 1주일)",
+        "`!석방 @유저 (true)` — 타임아웃 해제 (`true`면 전과 -1)",
+        "`!심판 on` / `!심판 off` — 심판 기능 켜기/끄기 (관리자)",
+      ].join("\n"),
+    },
   );
 
 const GUILD_ONLY = new Set([
@@ -152,6 +161,8 @@ const GUILD_ONLY = new Set([
   "gif등록",
   "gif목록",
   "gif삭제",
+  "심판",
+  "석방",
 ]);
 
 const token = process.env.DISCORD_TOKEN;
@@ -294,6 +305,8 @@ const SLASH_HANDLERS: Record<string, SlashHandler> = {
   날씨: handleWeatherSlash,
   상태: (i) => handleStatusSlash(i, client),
   명령어: async (i) => void (await i.reply({ embeds: [HELP_EMBED] })),
+  심판: handleJusticeSlash,
+  석방: handleJusticeSlash,
 };
 for (const name of [
   "출석",
@@ -357,6 +370,7 @@ const COMMAND_HANDLERS: MessageHandler[] = [
     return true;
   },
   (m) => handleStatus(m, client),
+  handleJustice,
   handleCasino,
   handleRandom,
   handleMusic,
