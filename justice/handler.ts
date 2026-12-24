@@ -40,6 +40,7 @@ const REASON_MAX = 1000;
 
 const JUDGE_USAGE = "사용법: `!심판 @유저 (-m 사유) (-p 기간)`";
 const RELEASE_USAGE = "사용법: `!석방 @유저 (true: 전과 -1)`";
+const PERMISSION_ERROR = "봇에게 타임아웃 권한이 없거나, 봇 역할이 대상보다 낮아요.";
 
 function errorEmbed(message: string): EmbedBuilder {
   return new EmbedBuilder().setColor(COLOR_RED).setTitle("❗ 오류").setDescription(message);
@@ -145,7 +146,7 @@ async function executeJudge(
     await target.timeout(durationSec * 1000, reason.slice(0, AUDIT_REASON_MAX));
   } catch (err) {
     if (isMissingPermissions(err)) {
-      await replyError(ctx, "봇 권한 이슈");
+      await replyError(ctx, PERMISSION_ERROR);
       return;
     }
     throw err;
@@ -166,7 +167,7 @@ async function executeJudge(
       new EmbedBuilder()
         .setColor(COLOR_BLUE)
         .setTitle("⚖️ 처벌")
-        .setDescription(`전과 ${count}범 ${target}를 ${durationText}동안 구금했습니다.`)
+        .setDescription(`전과 ${count}범 ${target}을(를) ${durationText} 동안 구금했습니다.`)
         .addFields({ name: "사유", value: reason, inline: true })
         .setFooter({ text: `by ${moderator.displayName}` }),
     ],
@@ -176,7 +177,7 @@ async function executeJudge(
   const dm = new EmbedBuilder()
     .setColor(COLOR_BLUE)
     .setTitle("✉️ 통지서")
-    .setDescription(`당신은 **${guild.name}** 서버에서 ${durationText}동안 타임아웃 되었습니다.`)
+    .setDescription(`당신은 **${guild.name}** 서버에서 ${durationText} 동안 타임아웃되었습니다.`)
     .addFields({ name: "사유", value: reason, inline: true })
     .setFooter({ text: `전과 ${count}회` });
   try {
@@ -184,7 +185,7 @@ async function executeJudge(
   } catch {
     // DM을 막아 둔 유저가 흔하다 — 처벌 자체는 성공이므로 알림만 남긴다
     await ctx.reply({
-      content: `${target}에게 메시지가 안보내져요`,
+      content: `${target}님은 DM이 막혀 있어서 통지서를 보내지 못했어요.`,
       allowedMentions: { parse: [] },
     });
   }
@@ -219,7 +220,7 @@ async function executeRelease(
     await target.timeout(null);
   } catch (err) {
     if (isMissingPermissions(err)) {
-      await replyError(ctx, "봇 권한 이슈");
+      await replyError(ctx, PERMISSION_ERROR);
       return;
     }
     throw err;
@@ -235,7 +236,7 @@ async function executeRelease(
         .setColor(COLOR_GREEN)
         .setTitle("🕊️ 석방")
         .setDescription(
-          `전과 ${count}범 ${target}를 석방했습니다.\n${clearRecord ? "(전과 -1)" : "(전과 유지)"}`,
+          `전과 ${count}범 ${target}을(를) 석방했습니다.\n${clearRecord ? "(전과 -1)" : "(전과 유지)"}`,
         )
         .setFooter({ text: `by ${moderator.displayName}` }),
     ],
