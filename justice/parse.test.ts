@@ -45,7 +45,7 @@ test("전과 누적 처벌 기간: 1~3회 1분, 4회부터 1주일", () => {
 });
 
 test("기간 표시", () => {
-  assert.equal(formatDuration(60), "60초");
+  assert.equal(formatDuration(60), "1분");
   assert.equal(formatDuration(7 * 86400), "1주일");
   assert.equal(formatDuration(30), "30초");
   assert.equal(formatDuration(600), "10분");
@@ -62,7 +62,7 @@ test("-m 사유는 다음 옵션 전까지, -p는 다음 토큰", () => {
     reason: "욕설",
     period: "1h",
   });
-  assert.deepEqual(parseJudgeArgs([]), { reason: "없", period: null });
+  assert.deepEqual(parseJudgeArgs([]), { reason: "그냥", period: null });
 });
 
 test("석방 전과삭제 플래그", () => {

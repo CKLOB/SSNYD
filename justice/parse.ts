@@ -1,6 +1,6 @@
 // !심판 / !석방 인자 파싱과 처벌 기간 계산 (디스코드 의존 없는 순수 함수만 둔다 — 테스트용)
 
-export const DEFAULT_REASON = "없";
+export const DEFAULT_REASON = "그냥";
 
 // 디스코드 타임아웃 최대 기간
 export const MAX_TIMEOUT_SEC = 28 * 86400;
@@ -42,7 +42,6 @@ export function escalatedDuration(count: number): number {
 }
 
 export function formatDuration(sec: number): string {
-  if (sec === MINUTE) return "60초";
   if (sec === WEEK) return "1주일";
   if (sec % 86400 === 0) return `${sec / 86400}일`;
   if (sec % 3600 === 0) return `${sec / 3600}시간`;
